@@ -1,0 +1,417 @@
+openapi: 3.0.3
+info:
+  title: OHAS Notification System API
+  description: |
+    RESTful API for the Online Healthcare Appointment System (OHAS) Notification Module.
+    
+    Supports multi-channel notifications (Email, SMS, Push) for healthcare appointment reminders, 
+    prescription alerts, and payment confirmations.
+  version: 1.0.0
+  contact:
+    name: OHAS Development Team
+    email: dev@ohas.health
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+
+servers:
+  - url: http://localhost:5000
+    description: Development server
+  - url: https://api.ohas.health
+    description: Production server
+
+tags:
+  - name: Health
+    description: Server health check endpoints
+  - name: Notifications
+    description: Notification management operations
+
+paths:
+  /health:
+    get:
+      tags:
+        - Health
+      summary: Health check
+      description: Check if the notification service is running
+      operationId: healthCheck
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: alive
+                  message:
+                    type: string
+                    example: Notification service is healthy and ready
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /api/notifications:
+    get:
+      tags:
+        - Notifications
+      summary: Get all notifications
+      description: Retrieve notifications, optionally filtered by userId and status
+      operationId: getNotifications
+      parameters:
+        - name: userId
+          in: query
+          description: Filter notifications by user ID
+          required: false
+          schema:
+            type: string
+            example: patient123
+        - name: status
+          in: query
+          description: Filter by notification status
+          required: false
+          schema:
+            type: string
+            enum: [read, unread]
+            example: unread
+      responses:
+        '200':
+          description: Successfully retrieved notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  count:
+                    type: integer
+                    example: 5
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+
+  /api/notifications/{id}:
+    get:
+      tags:
+        - Notifications
+      summary: Get notification by ID
+      description: Retrieve a specific notification by its ID
+      operationId: getNotificationById
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Notification ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification found
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '404':
+          description: Notification not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+    
+    delete:
+      tags:
+        - Notifications
+      summary: Delete notification
+      description: Delete a specific notification
+      operationId: deleteNotification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Notification ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification deleted successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Notification deleted!
+        '404':
+          description: Notification not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/notifications/{id}/read:
+    put:
+      tags:
+        - Notifications
+      summary: Mark notification as read
+      description: Update notification status to 'read'
+      operationId: markAsRead
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Notification ID
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Notification marked as read
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Marked as read!
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '404':
+          description: Notification not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+
+  /api/notifications/send:
+    post:
+      tags:
+        - Notifications
+      summary: Send a notification
+      description: Send a notification via email, SMS, or push
+      operationId: sendNotification
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendNotificationRequest'
+            examples:
+              emailNotification:
+                summary: Email appointment reminder
+                value:
+                  userId: patient123
+                  type: appointment_reminder
+                  channel: email
+                  message: Your appointment with Dr. Smith is tomorrow at 10 AM
+                  metadata:
+                    email: patient@example.com
+                    doctorName: Dr. Smith
+                    appointmentTime: '2025-11-12T10:00:00Z'
+              smsNotification:
+                summary: SMS prescription alert
+                value:
+                  userId: patient456
+                  type: prescription_ready
+                  channel: sms
+                  message: Your prescription is ready for pickup
+                  metadata:
+                    phoneNumber: '+1234567890'
+                    pharmacyName: Pharmacy A
+              pushNotification:
+                summary: Push payment confirmation
+                value:
+                  userId: patient789
+                  type: payment_success
+                  channel: push
+                  message: Payment of $50 received
+                  metadata:
+                    deviceToken: device-token-123
+                    amount: 50
+                    paymentMethod: Credit Card
+      responses:
+        '201':
+          description: Notification sent successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  success:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Notification sent successfully!
+                  data:
+                    $ref: '#/components/schemas/Notification'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                missingFields:
+                  summary: Missing required fields
+                  value:
+                    success: false
+                    error: 'Missing required fields: userId, type, channel, message'
+                invalidChannel:
+                  summary: Invalid channel
+                  value:
+                    success: false
+                    error: 'Invalid channel. Must be one of: email, sms, push'
+
+components:
+  schemas:
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          description: Unique notification ID
+          example: 550e8400-e29b-41d4-a716-446655440000
+        userId:
+          type: string
+          description: User/Patient ID
+          example: patient123
+        type:
+          type: string
+          description: Type of notification
+          enum:
+            - appointment_reminder
+            - prescription_ready
+            - payment_success
+            - appointment_confirmed
+            - doctor_message
+          example: appointment_reminder
+        channel:
+          type: string
+          description: Delivery channel
+          enum:
+            - email
+            - sms
+            - push
+          example: email
+        message:
+          type: string
+          description: Notification message content
+          example: Your appointment with Dr. Smith is tomorrow at 10 AM
+        metadata:
+          type: object
+          description: Additional metadata specific to the notification
+          additionalProperties: true
+          example:
+            email: patient@example.com
+            doctorName: Dr. Smith
+        status:
+          type: string
+          description: Read/Unread status
+          enum:
+            - read
+            - unread
+          example: unread
+        createdAt:
+          type: string
+          format: date-time
+          description: Timestamp when notification was created
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: Timestamp when notification was marked as read
+        deliveryStatus:
+          type: string
+          enum:
+            - sent
+            - failed
+            - pending
+          example: sent
+        deliveryDetails:
+          type: object
+          description: Details about delivery result
+          properties:
+            success:
+              type: boolean
+            channel:
+              type: string
+            sentAt:
+              type: string
+              format: date-time
+            recipient:
+              type: string
+
+    SendNotificationRequest:
+      type: object
+      required:
+        - userId
+        - type
+        - channel
+        - message
+      properties:
+        userId:
+          type: string
+          description: User/Patient ID
+          example: patient123
+        type:
+          type: string
+          description: Type of notification
+          enum:
+            - appointment_reminder
+            - prescription_ready
+            - payment_success
+            - appointment_confirmed
+            - doctor_message
+          example: appointment_reminder
+        channel:
+          type: string
+          description: Delivery channel
+          enum:
+            - email
+            - sms
+            - push
+          example: email
+        message:
+          type: string
+          description: Notification message content
+          example: Your appointment with Dr. Smith is tomorrow at 10 AM
+        metadata:
+          type: object
+          description: Additional metadata (email, phoneNumber, deviceToken, etc.)
+          additionalProperties: true
+          example:
+            email: patient@example.com
+            doctorName: Dr. Smith
+            appointmentTime: '2025-11-12T10:00:00Z'
+
+    Error:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: string
+          description: Error message
+          example: Notification not found
